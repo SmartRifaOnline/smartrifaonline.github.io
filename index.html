@@ -1869,7 +1869,7 @@ function salvaBolao(){
   else if(x.parts.some(function(p){return !p.nome&&p.pago})) err='Informe o nome de quem já pagou (participante sem nome é vaga disponível).';
   else if(!x.parts.some(function(p){return p.nome})) err='Cadastre o nome de pelo menos um participante.';
   else if(x.parts.some(function(p){return !(p.cotas>0)})) err='Todo participante precisa ter cotas maiores que zero.';
-  if(!err){ var antigo=editBid&&r.boloes.find(function(y){return y.id===editBid}); x.parts.forEach(function(p){ var o=antigo&&antigo.parts.find(function(z){return z.id===p.id}); p.pgDia=p.pago?(o&&o.pago&&o.pgDia?o.pgDia:hoje()):''; if(!err&&p.pago&&!p.forma){ if(o&&o.pago) p.forma=o.forma||''; else err='Escolha a forma de pagamento (Ouro, PIX ou Dólar) de '+(p.nome||'cada participante pago')+'.'; } }); }
+  if(!err){ var antigo=editBid&&r.boloes.find(function(y){return y.id===editBid}); x.parts.forEach(function(p){ var o=antigo&&antigo.parts.find(function(z){return z.id===p.id}); p.pgDia=p.pago?(o&&o.pago&&o.pgDia?o.pgDia:hoje()):''; if(!err&&p.pago&&!p.forma){ if(o&&o.pago) p.forma=o.forma||''; else err='Escolha a forma de pagamento (Ouro, PIX ou Dólar) de '+(p.nome||'cada participante pago')+' no campo “Forma…” ao lado de “pago”, ou desmarque “pago” para salvar como aguardando pagamento.'; } }); }
   if(!err){ x.nums.forEach(function(n){ var rz=resOf(r,n); if(!err&&rz&&rz.id!==window.fbFluxo) err='O número '+pad(n,r)+' está reservado para o bolão em formação “'+resNome(r,n)+'”. Use “Formar bolão” ou libere a reserva tocando no número.'; }); }
   if(!err){ x.nums.forEach(function(n){ var p=r.pontos[n]; if(!err&&p&&p.bolao!==editBid) err='O número '+pad(n,r)+' já está vendido ('+p.nome+'). Escolha outro ou libere o número antes.'; }); }
   if(err){ $('bErr').textContent=err; return; }
@@ -1904,11 +1904,12 @@ function fbLer(){
   var r=rifaAtual(), nums=parseNums($('fbNums').value,r), n=Math.max(1,Math.min(100,parseInt($('fbPess').value,10)||1));
   var nomes=[].map.call(document.querySelectorAll('#fbNomes input[data-fbi]'),function(i){ return i.value.trim(); });
   var pgs=[].map.call(document.querySelectorAll('#fbNomes input[data-fbp]'),function(i){ return i.checked; });
-  return {nome:$('fbNome').value.trim(),nums:nums,numsTxt:$('fbNums').value,pess:n,nomes:nomes.slice(0,n),pgs:pgs.slice(0,n)};
+  var fps=[].map.call(document.querySelectorAll('#fbNomes select[data-fbf]'),function(i,j){ return pgs[j]?i.value:''; });
+  return {nome:$('fbNome').value.trim(),nums:nums,numsTxt:$('fbNums').value,pess:n,nomes:nomes.slice(0,n),pgs:pgs.slice(0,n),fps:fps.slice(0,n)};
 }
 function fbValor(r,x){ var tot=x.nums.length*vAtual(r); return {tot:tot,cada:x.pess?tot/x.pess:0}; }
-function fbNomesHtml(n,nomes,pgs){
-  pgs=pgs||[]; var h=''; for(var i=0;i<n;i++) h+='<div class="fbrow"><b>'+(i+1)+'</b><input data-fbi="'+i+'" value="'+esc(nomes[i]||'')+'" placeholder="Vaga disponível (deixe em branco)"><label class="fbpg"><input type="checkbox" data-fbp="'+i+'"'+(pgs[i]?' checked':'')+'> PG</label></div>';
+function fbNomesHtml(n,nomes,pgs,fps){
+  pgs=pgs||[]; var h=''; for(var i=0;i<n;i++) h+='<div class="fbrow"><b>'+(i+1)+'</b><input data-fbi="'+i+'" value="'+esc(nomes[i]||'')+'" placeholder="Vaga disponível (deixe em branco)"><label class="fbpg"><input type="checkbox" data-fbp="'+i+'"'+(pgs[i]?' checked':'')+'> PG</label>'+'<select class="bpf fbpf" data-fbf="'+i+'" title="Forma de pagamento"'+(pgs[i]?'':' style="display:none"')+'><option value="">Forma…</option>'+Object.keys(FORMAS).map(function(k){ return '<option value="'+k+'"'+((fps||[])[i]===k?' selected':'')+'>'+FORMAS[k].ic+' '+FORMAS[k].t+'</option>'; }).join('')+'</select>'+'</div>';
   return h;
 }
 var fbCur=null;
@@ -1921,7 +1922,7 @@ function dlgFormar(id,opt){
   var novo=function(){ return {id:newId(),nome:'',nums:[],pess:5,nomes:[],pgs:[],em:hoje(),por:meuNome(),_novo:1}; };
   if(!x0) x0=novo();
   fbCur=x0;
-  var d={nome:x0.nome,numsTxt:x0.nums.map(function(n){return pad(n,r)}).join(', '),pess:x0.pess||5,nomes:x0.nomes||[],pgs:x0.pgs||[]};
+  var d={nome:x0.nome,numsTxt:x0.nums.map(function(n){return pad(n,r)}).join(', '),pess:x0.pess||5,nomes:x0.nomes||[],pgs:x0.pgs||[],fps:x0.fps||[]};
   if(!id&&typeof selNums==='function'&&selNums().length) d.numsTxt=selNums().map(function(n){return pad(n,r)}).join(', ');
   var abas=FL.filter(function(x){return x!==x0});
   $('dlgBody').innerHTML='<div class="dh"><h2>Reservar números <small>'+esc(r.nome)+'</small></h2><button class="act sec" data-a="fechar">Fechar</button></div>'+
@@ -1934,7 +1935,7 @@ function dlgFormar(id,opt){
     '<div class="row" style="margin-top:12px"><label style="flex:1;min-width:260px">Números do bolão <input id="fbNums" value="'+esc(d.numsTxt)+'" placeholder="Ex.: 07, 15, 20-22"></label></div>'+
     '<p class="hint resinfo">🔒 Os números informados aqui ficam <b>reservados com este nome</b> (indisponíveis para venda) e tudo fica salvo, mesmo fechando esta janela. Para reservar para outro cliente, use “＋ Nova reserva”. Ao tocar em <b>Formar bolão</b> com mais de 4 números, você escolhe quais formam o bolão e os demais continuam reservados.</p>'+
     '<div class="share" id="fbVal" style="margin-top:12px"></div><p class="hint" id="fbAviso" style="color:var(--out)"></p>'+
-    '<h3 style="margin-top:14px">Participantes</h3><div id="fbNomes" class="fbnomes">'+fbNomesHtml(d.pess,d.nomes,d.pgs)+'</div>'+
+    '<h3 style="margin-top:14px">Participantes</h3><div id="fbNomes" class="fbnomes">'+fbNomesHtml(d.pess,d.nomes,d.pgs,d.fps)+'</div>'+
     '<div class="row" style="margin-top:14px"><button class="act" id="fbGerar">📷 Gerar imagem</button><button class="act sec" id="fbShare">💬 Compartilhar imagem</button><button class="act ok" id="fbFormar">✔ Formar bolão</button>'+(x0._novo?'':'<button class="act sec" id="fbLib" style="color:var(--out)">🔓 Liberar</button><button class="act sec" id="fbDes" style="color:#1D4ED8">🚪 Desistente</button><button class="act sec" type="button" data-fba="" style="color:#7C3AED">＋ Nova reserva</button>')+'</div>'+
     '<p class="hint" id="fbMsg"></p><div id="fbPrev" style="margin-top:10px"></div>';
   if(!$('dlg').open) $('dlg').showModal();
@@ -1944,15 +1945,15 @@ function dlgFormar(id,opt){
     $('fbAviso').textContent=(vend.length?'Atenção: '+(vend.length>1?'os números ':'o número ')+vend.map(function(n){return pad(n,r)}).join(', ')+(vend.length>1?' já estão vendidos. ':' já está vendido. '):'')+
       (outro.length?'Atenção: '+outro.map(function(n){return pad(n,r)+' (reservado em “'+resNome(r,n)+'”)'}).join(', ')+(outro.length>1?' já estão em outro bolão em formação e não serão reservados aqui.':' já está em outro bolão em formação e não será reservado aqui.'):'');
     var cur=fbCur, nomesAll=[].map.call(document.querySelectorAll('#fbNomes input[data-fbi]'),function(i){return i.value}), ns=x.nums.filter(function(n){ return !r.pontos[n]&&outro.indexOf(n)<0; }).map(Number).sort(function(a,b){return a-b});
-    var antes=JSON.stringify([cur.nome,cur.nums,cur.pess,cur.nomes,cur.pgs]);
-    cur.nome=x.nome||cur.nome; cur.nums=ns; cur.pess=x.pess; cur.nomes=nomesAll; cur.pgs=x.pgs;
+    var antes=JSON.stringify([cur.nome,cur.nums,cur.pess,cur.nomes,cur.pgs,cur.fps]);
+    cur.nome=x.nome||cur.nome; cur.nums=ns; cur.pess=x.pess; cur.nomes=nomesAll; cur.pgs=x.pgs; cur.fps=x.fps;
     if((ns.length||nomesAll.some(function(v){return v.trim()}))&&fbList(r).indexOf(cur)<0){ delete cur._novo; fbList(r).push(cur); }
-    if(antes!==JSON.stringify([cur.nome,cur.nums,cur.pess,cur.nomes,cur.pgs])&&fbList(r).indexOf(cur)>=0){ cur.em=hoje(); save(); renderGrid(r); renderBolRifa(r); } };
+    if(antes!==JSON.stringify([cur.nome,cur.nums,cur.pess,cur.nomes,cur.pgs,cur.fps])&&fbList(r).indexOf(cur)>=0){ cur.em=hoje(); save(); renderGrid(r); renderBolRifa(r); } };
   $('fbPess').addEventListener('change',function(){ var n=fbLer().pess, box=$('fbNomes'), rows=box.querySelectorAll('.fbrow');
-    if(rows.length<n){ var h=''; for(var i=rows.length;i<n;i++) h+='<div class="fbrow"><b>'+(i+1)+'</b><input data-fbi="'+i+'" value="" placeholder="Vaga disponível (deixe em branco)"><label class="fbpg"><input type="checkbox" data-fbp="'+i+'"> PG</label></div>'; box.insertAdjacentHTML('beforeend',h); }
+    if(rows.length<n){ var h=''; for(var i=rows.length;i<n;i++) h+=fbNomesHtml(i+1,[],[],[]).split('<div class="fbrow">').pop().replace(/^/,'<div class="fbrow">'); box.insertAdjacentHTML('beforeend',h); }
     else for(var j=rows.length-1;j>=n;j--) rows[j].remove();
     up(); });
-  window.fbUp=up; if(!window.fbBound){ window.fbBound=1; $('dlgBody').addEventListener('input',function(ev){ if(window.fbUp&&$('fbNome')&&ev.target&&(ev.target.id==='fbNome'||ev.target.id==='fbNums'||ev.target.dataset.fbi!=null||ev.target.dataset.fbp!=null)) window.fbUp(); }); $('dlgBody').addEventListener('change',function(ev){ if(window.fbUp&&$('fbNome')&&ev.target&&ev.target.dataset.fbp!=null) window.fbUp(); }); }
+  window.fbUp=up; if(!window.fbBound){ window.fbBound=1; $('dlgBody').addEventListener('input',function(ev){ if(window.fbUp&&$('fbNome')&&ev.target&&(ev.target.id==='fbNome'||ev.target.id==='fbNums'||ev.target.dataset.fbi!=null||ev.target.dataset.fbp!=null)) window.fbUp(); }); $('dlgBody').addEventListener('change',function(ev){ var t=ev.target; if(t&&t.dataset&&t.dataset.fbp!=null){ var sf=t.closest('.fbrow')&&t.closest('.fbrow').querySelector('select[data-fbf]'); if(sf){ sf.style.display=t.checked?'':'none'; if(t.checked&&!sf.value) sf.focus(); } } if(window.fbUp&&$('fbNome')&&t&&(t.dataset.fbp!=null||t.dataset.fbf!=null)) window.fbUp(); }); }
   $('fbGerar').onclick=function(){ fbImagem().then(function(c){ if(!c) return; var u=c.toDataURL('image/jpeg',.9); $('fbPrev').innerHTML='<img src="'+u+'" style="width:100%;max-width:540px;border-radius:14px;display:block;margin:0 auto;box-shadow:0 10px 30px rgba(0,0,0,.35)">'; $('fbMsg').textContent='Imagem pronta. Use “Compartilhar imagem” para enviar.'; }); };
   $('fbShare').onclick=fbCompartilhar;
   $('fbFormar').onclick=function(){ up(); var cx=fbCur; if(cx&&cx.nums.length>4&&fbList(r).indexOf(cx)>=0){ fbEscolhe(r,cx,null,function(y){ dlgFormar(y.id); fbFormar(); }); return; } fbFormar(); };
@@ -2072,7 +2073,7 @@ function fbFormar(){
   var bn=x.nome||$('bNome').value, ex=function(t){ return r.boloes.some(function(b){ return norm(b.nome)===norm(t); }); }; if(ex(bn)){ var k=2; while(ex(bn+' '+k)) k++; bn=bn+' '+k; } $('bNome').value=bn;
   $('bPess').value=x.pess; ajustaLinhas();
   var rows=$('bParts').querySelectorAll('.prow');
-  x.nomes.forEach(function(nm,i){ if(rows[i]&&nm) rows[i].querySelector('.bpn').value=nm; if(rows[i]&&x.pgs[i]) rows[i].querySelector('.bpp').checked=true; });
+  x.nomes.forEach(function(nm,i){ if(rows[i]&&nm) rows[i].querySelector('.bpn').value=nm; if(rows[i]&&x.pgs[i]){ rows[i].querySelector('.bpp').checked=true; var sf=rows[i].querySelector('.bpf'); if(sf){ sf.style.display=''; if(x.fps&&x.fps[i]) sf.value=x.fps[i]; } } });
   blLock(); blCart(); blPrev();
   var faltam=x.pess-x.nomes.filter(function(n){return n}).length;
   if(faltam) $('bErr').textContent='Faltam '+plural(faltam,'participante','participantes')+' (vagas disponíveis). Preencha ou reduza a quantidade de pessoas antes de salvar.';
